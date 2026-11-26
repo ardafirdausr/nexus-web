@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supply and demand</title>
+<style>
+  :root {
+    --bg: #fbfaf6; --panel: #ffffff; --ink: #24231f; --muted: #6b6960; --rule: #dedbd0;
+    --demand: #2456a6; --supply: #1f6f5c; --accent: #c2571a; --ghost: #b9b6aa; --warn: #a3271f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a; --panel: #1f2024; --ink: #ecebe6; --muted: #a09e95; --rule: #34353b;
+      --demand: #7fb0ff; --supply: #5fcbb0; --accent: #ff9a5c; --ghost: #5a5b62; --warn: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; text-wrap: balance; }
+  p.lead { margin: 0 0 16px; color: var(--muted); }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 12px; }
+  svg { display: block; width: 100%; height: auto; }
+  .readout { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 14px; }
+  .stat small { display: block; color: var(--muted); }
+  .stat b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .ctrl { margin: 14px 0; }
+  .ctrl label { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .ctrl output { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 32px; margin: 2px 0 0; }
+  #sd { accent-color: var(--demand); } #ss { accent-color: var(--supply); } #sp { accent-color: var(--warn); }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  button {
+    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
+    border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ctrl label.check { justify-content: flex-start; align-items: center; gap: 8px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--warn); }
+  #pesan { min-height: 3.2em; margin: 12px 0 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 0 8px 8px 0; }
+  footer { margin-top: 28px; color: var(--muted); font-size: .9rem; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: .92em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Supply and demand</h1>
+  <p class="lead">Tebak dulu arah harga dan jumlah, baru geser garisnya.</p>
+
+  <div class="panel">
+    <svg id="grafik" viewBox="0 0 600 420" role="img" aria-labelledby="judulGrafik">
+      <title id="judulGrafik">Grafik permintaan dan penawaran</title>
+      <defs><clipPath id="area"><rect x="60" y="20" width="520" height="350"/></clipPath></defs>
+      <g id="sumbu"></g>
+      <g clip-path="url(#area)">
+        <rect id="selisih" y="0" height="6" fill="var(--warn)" opacity=".85" visibility="hidden"/>
+        <line id="d0" stroke="var(--ghost)" stroke-width="2" stroke-dasharray="6 5"/>
+        <line id="s0" stroke="var(--ghost)" stroke-width="2" stroke-dasharray="6 5"/>
+        <line id="d" stroke="var(--demand)" stroke-width="4" stroke-linecap="round"/>
+        <line id="s" stroke="var(--supply)" stroke-width="4" stroke-linecap="round"/>
+        <line id="patok" stroke="var(--warn)" stroke-width="2.5" stroke-dasharray="3 4" visibility="hidden"/>
+        <line id="gh" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 4"/>
+        <line id="gv" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 4"/>
+      </g>
+      <circle id="e" r="7" fill="var(--accent)"/>
+      <text id="ld" font-size="15" font-weight="600" fill="var(--demand)">Permintaan</text>
+      <text id="ls" font-size="15" font-weight="600" fill="var(--supply)">Penawaran</text>
+    </svg>
+  </div>
+
+  <div class="readout" aria-live="polite">
+    <div class="stat"><small>Harga keseimbangan</small><b id="vp">20</b><span id="dp"></span></div>
+    <div class="stat"><small>Jumlah keseimbangan</small><b id="vq">60</b><span id="dq"></span></div>
+  </div>
+
+  <div class="ctrl">
+    <label for="sd">Permintaan bergeser <output id="od">0</output></label>
+    <input id="sd" type="range" min="-40" max="40" step="5" value="0">
+  </div>
+  <div class="ctrl">
+    <label for="ss">Penawaran bergeser <output id="os">0</output></label>
+    <input id="ss" type="range" min="-40" max="40" step="5" value="0">
+  </div>
+
+  <div class="presets">
+    <button data-d="30" data-s="0">Menjelang Lebaran</button>
+    <button data-d="0" data-s="30">Panen raya</button>
+    <button data-d="0" data-s="-30">Gagal panen</button>
+    <button data-d="30" data-s="30">Keduanya ke kanan</button>
+    <button data-d="0" data-s="0">Kembalikan</button>
+  </div>
+
+  <div class="ctrl">
+    <label class="check"><input id="cp" type="checkbox"> Harga dipatok pemerintah</label>
+    <label for="sp" style="margin-top:8px">Harga patokan <output id="op">15</output></label>
+    <input id="sp" type="range" min="0" max="40" step="2.5" value="15" disabled>
+  </div>
+
+  <p id="pesan" aria-live="polite"></p>
+
+  <footer>
+    Model: <code>Qd = 100 + geser − 2P</code>, <code>Qs = 20 + geser + 2P</code>. Angka tanpa satuan, hanya untuk melihat arah dan besaran.
+    Bagian dari catatan "Supply and demand" di Nexus.
+  </footer>
+</main>
+
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  var L = 60, B = 370, SX = 520 / 160, SY = 350 / 70;
+  function x(q) { return L + q * SX; }
+  function y(p) { return B - p * SY; }
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return (Math.round(n * 10) / 10).toString().replace(".", ","); }
+  function tanda(n) { return n > 0 ? "+" + fmt(n) : n < 0 ? "−" + fmt(-n) : ""; }
+  function set(el, a) { for (var k in a) el.setAttribute(k, a[k]); }
+
+  // sumbu dan garis skala
+  var g = $("sumbu");
+  function el(name, a, txt) { var e = document.createElementNS(NS, name); set(e, a); if (txt != null) e.textContent = txt; g.appendChild(e); }
+  for (var q = 0; q <= 160; q += 20) {
+    el("line", { x1: x(q), y1: 20, x2: x(q), y2: B, stroke: "var(--rule)", "stroke-width": 1 });
+    el("text", { x: x(q), y: B + 18, "font-size": 12, "text-anchor": "middle", fill: "var(--muted)" }, q);
+  }
+  for (var p = 0; p <= 70; p += 10) {
+    el("line", { x1: L, y1: y(p), x2: 580, y2: y(p), stroke: "var(--rule)", "stroke-width": 1 });
+    el("text", { x: L - 8, y: y(p) + 4, "font-size": 12, "text-anchor": "end", fill: "var(--muted)" }, p);
+  }
+  el("line", { x1: L, y1: 20, x2: L, y2: B, stroke: "var(--ink)", "stroke-width": 2 });
+  el("line", { x1: L, y1: B, x2: 580, y2: B, stroke: "var(--ink)", "stroke-width": 2 });
+  el("text", { x: L + 8, y: 14, "font-size": 13, fill: "var(--ink)" }, "Harga (P)");
+  el("text", { x: 580, y: 410, "font-size": 13, "text-anchor": "end", fill: "var(--ink)" }, "Jumlah (Q)");
+
+  // garis: permintaan P = (100 + a − Q)/2 ; penawaran P = (Q − 20 − b)/2
+  function garisD(line, a) { set(line, { x1: x(-60), y1: y((160 + a) / 2), x2: x(220), y2: y((a - 120) / 2) }); }
+  function garisS(line, b) { set(line, { x1: x(-60), y1: y((-80 - b) / 2), x2: x(220), y2: y((200 - b) / 2) }); }
+  garisD($("d0"), 0); garisS($("s0"), 0);
+
+  var sd = $("sd"), ss = $("ss"), sp = $("sp"), cp = $("cp");
+
+  function arah(n, naik, turun) { return n > 0 ? naik : n < 0 ? turun : "tetap"; }
+
+  function gambar() {
+    var a = +sd.value, b = +ss.value;
+    var P = (80 + a - b) / 4, Q = 60 + (a + b) / 2;
+    garisD($("d"), a); garisS($("s"), b);
+    $("d0").setAttribute("visibility", a ? "visible" : "hidden");
+    $("s0").setAttribute("visibility", b ? "visible" : "hidden");
+    set($("e"), { cx: x(Q), cy: y(P) });
+    set($("gh"), { x1: L, y1: y(P), x2: x(Q), y2: y(P) });
+    set($("gv"), { x1: x(Q), y1: y(P), x2: x(Q), y2: B });
+    // label di ujung garis yang masih terlihat
+    var pl = Math.min(45, (95 + a) / 2), qs = Math.min(150, 20 + b + 2 * 62);
+    set($("ld"), { x: x(100 + a - 2 * pl) + 10, y: y(pl) - 4 });
+    set($("ls"), { x: Math.min(x(qs) - 84, 490), y: Math.max(y((qs - 20 - b) / 2) - 10, 34) });
+
+    $("od").textContent = a ? tanda(a) + (a > 0 ? " (ke kanan)" : " (ke kiri)") : "0";
+    $("os").textContent = b ? tanda(b) + (b > 0 ? " (ke kanan)" : " (ke kiri)") : "0";
+    $("vp").textContent = fmt(P); $("vq").textContent = fmt(Q);
+    $("dp").textContent = tanda(P - 20); $("dq").textContent = tanda(Q - 60);
+
+    var pesan;
+    var patokAktif = cp.checked, Pc = +sp.value;
+    $("op").textContent = fmt(Pc);
+    sp.disabled = !patokAktif;
+    $("patok").setAttribute("visibility", patokAktif ? "visible" : "hidden");
+    $("selisih").setAttribute("visibility", "hidden");
+    if (patokAktif) {
+      set($("patok"), { x1: L, y1: y(Pc), x2: 580, y2: y(Pc) });
+      var Qd = 100 + a - 2 * Pc, Qs = Math.max(0, 20 + b + 2 * Pc);
+      if (Pc < P) {
+        set($("selisih"), { x: x(Qs), y: y(Pc) - 3, width: Math.max(0, x(Qd) - x(Qs)), visibility: "visible" });
+        pesan = "Harga dipatok " + fmt(Pc) + ", di bawah keseimbangan " + fmt(P) + ". Pembeli ingin " + fmt(Qd) +
+          ", penjual hanya menawarkan " + fmt(Qs) + ". Kekurangan " + fmt(Qd - Qs) + " (garis merah tebal).";
+      } else if (Pc > P) {
+        pesan = "Harga patokan " + fmt(Pc) + " berada di atas keseimbangan " + fmt(P) +
+          ". Sebagai batas tertinggi, patokan ini tidak berpengaruh: pasar tetap di " + fmt(P) + ".";
+      } else {
+        pesan = "Harga patokan sama dengan harga keseimbangan, jadi tidak ada yang berubah.";
+      }
+    } else if (!a && !b) {
+      pesan = "Pasar awal: harga 20, jumlah 60. Geser salah satu garis, atau pilih sebuah kejadian.";
+    } else if (a && !b) {
+      pesan = "Hanya permintaan yang bergeser. Harga " + arah(a, "naik", "turun") + " dan jumlah " + arah(a, "naik", "turun") +
+        ": keduanya searah, karena titik potong meluncur di sepanjang garis penawaran.";
+    } else if (!a && b) {
+      pesan = "Hanya penawaran yang bergeser. Harga " + arah(b, "turun", "naik") + " dan jumlah " + arah(b, "naik", "turun") +
+        ": berlawanan arah, karena titik potong meluncur di sepanjang garis permintaan.";
+    } else {
+      var searah = (a > 0) === (b > 0);
+      var sama = searah ? a === b : a === -b;
+      var lain = searah ? "harga " + arah(P - 20, "naik", "turun") : "jumlah " + arah(Q - 60, "naik", "turun");
+      pesan = (searah
+        ? "Keduanya bergeser ke arah yang sama. Jumlah pasti " + arah(a, "naik", "turun") + "; "
+        : "Keduanya bergeser berlawanan arah. Harga pasti " + arah(a, "naik", "turun") + "; ") +
+        lain + (sama ? ", karena kedua dorongan sama besar." : ". Yang ini bergantung pada mana yang bergeser lebih jauh.");
+    }
+    $("pesan").textContent = pesan;
+  }
+
+  [sd, ss, sp].forEach(function (i) { i.addEventListener("input", gambar); });
+  cp.addEventListener("change", gambar);
+  Array.prototype.forEach.call(document.querySelectorAll(".presets button"), function (btn) {
+    btn.addEventListener("click", function () { sd.value = btn.dataset.d; ss.value = btn.dataset.s; gambar(); });
+  });
+  gambar();
+})();
+</script>
+</body>
+</html>
